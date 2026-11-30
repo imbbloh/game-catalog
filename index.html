@@ -1878,9 +1878,15 @@ var CONTACT = {
 var searchEl = document.getElementById('searchInput');
 var clearEl  = document.getElementById('searchClear');
 
+// The URL follows the search so it can be copied and sent, but only once typing
+// pauses — browsers rate-limit history writes, and a keystroke-by-keystroke
+// rewrite would burn that budget on states nobody wants.
+var hashTimer = null;
 function applySearch(v) {
   curSearch = v.trim();
   clearEl.hidden = curSearch === '';
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(syncHash, 300);
   render();
 }
 
@@ -1935,14 +1941,33 @@ var SUB_OF = {
 // Links handed out before the Codes menu grew a console level still work.
 var SUB_ALIAS = { upgradepack: 'nintendo-upgradepack', dlc: 'nintendo-dlc' };
 
-function hashFor(f, sub) {
+// The hash carries the filter, then the search: "#playstation?q=call%20of%20duty".
+// With no filter the query stands alone, "#q=zelda", so an All-games search is
+// still a link.
+function hashFor(f, sub, q) {
   var base = FILTER_HASH[f] || '';
-  if (!base) return '';
-  return '#' + base + (sub && SUB_HASH[sub] ? '_' + SUB_HASH[sub] : '');
+  var path = base ? base + (sub && SUB_HASH[sub] ? '_' + SUB_HASH[sub] : '') : '';
+  var query = q ? 'q=' + encodeURIComponent(q) : '';
+  if (!path && !query) return '';
+  return '#' + path + (query ? (path ? '?' : '') + query : '');
 }
 
 function parseHash(h) {
-  var parts = String(h || '').replace(/^#/, '').toLowerCase().split('_');
+  var raw  = String(h || '').replace(/^#/, '');
+  var cut  = raw.indexOf('?');
+  var fPart = cut >= 0 ? raw.slice(0, cut) : raw;
+  var qPart = cut >= 0 ? raw.slice(cut + 1) : '';
+  if (/^q=/i.test(fPart)) { qPart = fPart; fPart = ''; }   // "#q=zelda", no filter
+
+  // Read the query off the raw hash rather than a lowercased copy, so what the
+  // sender typed is what appears in the recipient's search box.
+  var q  = '';
+  var qm = qPart.match(/(?:^|&)q=([^&]*)/i);
+  if (qm) {
+    try { q = decodeURIComponent(qm[1].replace(/\+/g, ' ')); } catch (_) { q = qm[1]; }
+  }
+
+  var parts = fPart.toLowerCase().split('_');
   var f = HASH_FILTER[parts[0]] || 'all';
   var sub = null;
   if (parts[1]) {
@@ -1951,12 +1976,26 @@ function parseHash(h) {
       if (SUB_HASH[k] === want && SUB_OF[k] === f) { sub = k; break; }
     }
   }
-  return [f, sub];
+  return [f, sub, q];
 }
 
-function applyFilter(f, sub) {
+function syncHash() {
+  var hash = hashFor(curFilter, curSub, curSearch);
+  history.replaceState(null, '', hash || location.pathname);
+}
+
+// `q` left undefined keeps the current search — filter clicks shouldn't wipe
+// what someone has typed. Passing a string (including '') sets it.
+function applyFilter(f, sub, q) {
   curFilter = f || 'all';
   curSub    = sub || null;
+  if (q !== undefined) {
+    curSearch = String(q).trim();
+    if (searchEl) {
+      searchEl.value = curSearch;
+      clearEl.hidden = curSearch === '';
+    }
+  }
   document.querySelectorAll('.f-pill').forEach(function(p) {
     p.classList.toggle('on', p.dataset.f === curFilter);
   });
@@ -1971,11 +2010,9 @@ function applyFilter(f, sub) {
     if (inner && head) head.classList.add('on');
     w.classList.toggle('open', !CAN_HOVER && !!(inner || (head && head.classList.contains('on'))));
   });
-  var hash = hashFor(curFilter, curSub);
-  history.replaceState(null, '', hash || location.pathname);
+  syncHash();
   render();
 }
-
 // Touch has no hover, so there a tap opens the menu instead. Tracked here so the
 // click handler doesn't pop a menu open on pointer devices that never needed it.
 var CAN_HOVER = !window.matchMedia || window.matchMedia('(hover: hover)').matches;
