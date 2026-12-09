@@ -5,6 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>imbbloh · Game Catalog</title>
 <meta name="description" content="Browse available digital games with pricing — Nintendo Switch & PlayStation">
+
+<!-- Link preview card for WhatsApp, Telegram, Carousell chat, etc. These apps
+     fetch the raw HTML and never run the page's JavaScript, and the "#..."
+     fragment isn't even sent to the server — so the preview is the same for
+     every link, search results included. The image URL must be absolute.
+     Bump ?v= whenever assets/og-image.png changes: chat apps cache previews
+     per URL and will otherwise keep serving the old card. -->
+<meta property="og:type"         content="website">
+<meta property="og:site_name"    content="imbbloh game catalog">
+<meta property="og:url"          content="https://imbbloh.github.io/game-catalog/">
+<meta property="og:title"        content="imbbloh · Game Catalog">
+<meta property="og:description"  content="Nintendo Switch, PlayStation and digital codes — live prices, updated daily.">
+<meta property="og:image"        content="https://imbbloh.github.io/game-catalog/assets/og-image.png?v=1">
+<meta property="og:image:type"   content="image/png">
+<meta property="og:image:width"  content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt"    content="imbbloh game catalog — Nintendo Switch, PlayStation and digital codes">
+<meta name="twitter:card"        content="summary_large_image">
+<meta name="twitter:title"       content="imbbloh · Game Catalog">
+<meta name="twitter:description" content="Nintendo Switch, PlayStation and digital codes — live prices, updated daily.">
+<meta name="twitter:image"       content="https://imbbloh.github.io/game-catalog/assets/og-image.png?v=1">
+<meta name="theme-color" content="#0d0d10">
+<link rel="icon" href="assets/logo.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/logo.png">
 <link rel="preload" href="games.json" as="fetch" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
