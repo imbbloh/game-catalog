@@ -4,9 +4,16 @@
      The canvas is 1200x440 (2.7:1) rather than the usual 1.91:1 because chat
      apps scale the image to the bubble's width and keep its aspect ratio, so a
      taller frame just adds dead space above and below the artwork. Keep
-     og:image:width/height in index.html in step with whatever is rendered. 
+     og:image:width/height in index.html in step with whatever is rendered.
      Bump the ?v= on the og:image URL in index.html afterwards so chat apps
-     refetch it instead of serving their cached copy. -->
+     refetch it instead of serving their cached copy.
+
+     Composition rule: WhatsApp shows a COMPACT card when the link sits inside a
+     longer message, and that card is the centre SQUARE of this image — here the
+     middle 440x440, x=380..820. So the logo, wordmark and subtitle are stacked
+     and sized to fit inside that square; a wordmark wider than 440px gets
+     sliced into letter fragments there. The pills run wider on purpose: they
+     are trimmed in the square and fill out the wide card. -->
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -19,22 +26,24 @@
   .g2{width:430px;height:430px;background:#0070d1;right:-130px;bottom:-170px}
   .g3{width:300px;height:300px;background:#ffdc00;right:290px;top:-175px;opacity:.14}
   .wrap{position:relative;height:100%;display:flex;flex-direction:column;
-        align-items:center;justify-content:center;padding:0 60px;gap:24px;text-align:center}
-  .top{display:flex;align-items:center;gap:26px}
-  .top img{width:150px;height:150px;object-fit:contain}
-  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:92px;letter-spacing:-.02em;line-height:1}
-  .sub{font-size:30px;color:#7a7a90;letter-spacing:.34em;text-transform:uppercase;margin-top:14px}
-  .pills{display:flex;justify-content:center;gap:16px}
-  .p{display:flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;
-     border:1px solid;font-size:25px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
-  .p img{width:27px;height:27px}
+        align-items:center;justify-content:center;gap:20px;text-align:center}
+  .lockup{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .lockup img{width:112px;height:112px;object-fit:contain}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:60px;letter-spacing:-.02em;line-height:1}
+  /* the tracking adds a trailing gap, so pad the left to keep it optically centred */
+  .sub{font-size:20px;color:#7a7a90;letter-spacing:.34em;text-transform:uppercase;
+       margin-top:8px;padding-left:.34em}
+  .pills{display:flex;justify-content:center;gap:14px}
+  .p{display:flex;align-items:center;gap:10px;padding:11px 22px;border-radius:999px;
+     border:1px solid;font-size:21px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+  .p img{width:23px;height:23px}
   .ns{color:#ff5555;border-color:rgba(224,0,0,.55);background:rgba(224,0,0,.12)}
   .ps{color:#44aaff;border-color:rgba(0,112,209,.55);background:rgba(0,112,209,.12)}
   .cd{color:#ffdc00;border-color:rgba(255,220,0,.5);background:rgba(255,220,0,.10)}
 </style></head><body>
 <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
 <div class="wrap">
-  <div class="top">
+  <div class="lockup">
     <img src="../assets/logo.png">
     <div><h1>imbbloh</h1><div class="sub">game catalog</div></div>
   </div>
