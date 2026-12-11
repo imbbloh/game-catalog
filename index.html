@@ -665,30 +665,31 @@ header {
   display: flex; align-items: center; justify-content: flex-end;
 }
 
+/* The official store page is a reference — somewhere to check the list price
+   against ours — not a call to action, so it is a bare greyed mark on the
+   left. Asking us is the action, and it carries the colour. */
 .view-link {
-  font-size: .62rem; color: var(--accent);
-  text-decoration: none; font-family: 'Syne', sans-serif;
-  font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
-  opacity: .8; transition: opacity .15s;
+  margin-right: auto; display: inline-flex; align-items: center;
+  text-decoration: none; line-height: 0;
+  opacity: .45; transition: opacity .15s, filter .15s;
+  filter: grayscale(1) brightness(1.7);
 }
+.view-link img { width: 15px; height: 15px; object-fit: contain; display: block; }
+.view-link:hover { opacity: 1; filter: none; }
 
-.view-link:hover { opacity: 1; }
-
-/* Asks about this one game on WhatsApp. Pushed to the left of the store link;
-   on its own it simply sits there instead. */
 .ask-link {
-  margin-right: auto;
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: .62rem; color: #3ddc84;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 20px;
+  color: #3ddc84; border: 1px solid rgba(37,211,102,.5);
+  background: rgba(37,211,102,.12);
   text-decoration: none; font-family: 'Syne', sans-serif;
-  font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
-  opacity: .72; transition: opacity .15s;
+  font-size: .6rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  transition: all .15s;
 }
 .ask-link svg { width: 12px; height: 12px; flex-shrink: 0; }
-.ask-link:hover { opacity: 1; }
-/* With no store link to sit beside, it takes that slot rather than stranding
-   itself on the left of an otherwise empty row. */
-.ask-link:only-child { margin-right: 0; }
+.ask-link:hover { color: #74f0ad; border-color: #25d366; background: rgba(37,211,102,.22); }
+/* No store mark to sit beside: the button still belongs on the right. */
+.ask-link:only-child { margin-left: auto; }
 
 /* ── State messages ── */
 .state-msg {
@@ -697,6 +698,17 @@ header {
 }
 
 .state-msg .icon { font-size: 2.6rem; margin-bottom: 12px; }
+.empty-cta {
+  display: inline-flex; align-items: center; gap: 9px; margin-top: 18px;
+  padding: 11px 20px; border-radius: 24px;
+  color: #3ddc84; border: 1px solid rgba(37,211,102,.55);
+  background: rgba(37,211,102,.12); text-decoration: none;
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: .72rem;
+  letter-spacing: .05em; text-transform: uppercase; transition: all .15s;
+}
+.empty-cta svg { width: 17px; height: 17px; }
+.empty-cta:hover { color: #74f0ad; border-color: #25d366;
+  background: rgba(37,211,102,.22); transform: translateY(-1px); }
 .state-msg h3 { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
 .state-msg p { font-size: .82rem; line-height: 1.7; max-width: 380px; margin: 0 auto; }
 .state-msg .hint {
@@ -1715,9 +1727,25 @@ function makeCard(game) {
     var footer = document.createElement('div');
     footer.className = 'card-footer';
 
+    // Bottom left: the official store, as its platform's mark.
+    if (fullUrl) {
+      var fam = (pc === 'code') ? codeFamily(game) : pc;
+      var a = document.createElement('a');
+      a.href = fullUrl; a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'view-link';
+      a.title = storeLabel(game, pc).replace(' ↗', '');
+      a.setAttribute('aria-label', a.title);
+      var si = document.createElement('img');
+      si.src = fam === 'ps' ? 'assets/playstation.svg' : 'assets/nintendo-switch.svg';
+      si.alt = ''; si.setAttribute('aria-hidden', 'true');
+      a.appendChild(si);
+      a.addEventListener('click', function(e) { e.stopPropagation(); });
+      footer.appendChild(a);
+    }
+
+    // Bottom right: the action. The card body opens the Carousell listing on
+    // click, so this stops the event from reaching it.
     if (askUrl) {
-      // Sits left of the store link. The card body opens the Carousell listing
-      // on click, so this stops the event from reaching it.
       var ask = document.createElement('a');
       ask.className = 'ask-link'; ask.href = askUrl;
       ask.target = '_blank'; ask.rel = 'noopener';
@@ -1732,15 +1760,6 @@ function makeCard(game) {
       ask.appendChild(svg);
       ask.appendChild(document.createTextNode('Ask'));
       footer.appendChild(ask);
-    }
-
-    if (fullUrl) {
-      var a = document.createElement('a');
-      a.href = fullUrl; a.target = '_blank'; a.rel = 'noopener';
-      // Name the destination store per platform; unknown platforms stay generic.
-      a.className = 'view-link'; a.textContent = storeLabel(game, pc);
-      a.addEventListener('click', function(e) { e.stopPropagation(); });
-      footer.appendChild(a);
     }
 
     card.appendChild(footer);
@@ -1847,6 +1866,46 @@ function getFiltered() {
   });
 }
 
+// A search that finds nothing is the warmest traffic on the page: someone who
+// named a game and wants it. Rather than a dead end, offer to source it — one
+// click into WhatsApp with their own words already in the message.
+function emptyState() {
+  var box = document.createElement('div');
+  box.className = 'state-msg';
+
+  var icon = document.createElement('div');
+  icon.className = 'icon'; icon.textContent = '🔍';
+  box.appendChild(icon);
+
+  var h = document.createElement('h3');
+  h.textContent = curSearch ? 'No match for “' + curSearch + '”' : 'No games found';
+  box.appendChild(h);
+
+  var p = document.createElement('p');
+  p.textContent = curSearch
+    ? 'It may not be listed yet — we can usually source it. Ask and we\'ll check stock for you.'
+    : 'Nothing here under this filter. Tell us what you are after and we\'ll check.';
+  box.appendChild(p);
+
+  var url = waUrl(curSearch
+    ? 'Hi! I\'m looking for: ' + curSearch + '. Do you have it?'
+    : 'Hi! I\'m looking for a game that isn\'t in your catalog.');
+  if (url) {
+    var a = document.createElement('a');
+    a.className = 'empty-cta'; a.href = url;
+    a.target = '_blank'; a.rel = 'noopener';
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#ico-whatsapp');
+    svg.appendChild(use);
+    a.appendChild(svg);
+    a.appendChild(document.createTextNode(curSearch ? 'Ask about this title' : 'Ask on WhatsApp'));
+    box.appendChild(a);
+  }
+  return box;
+}
+
 function render() {
   // Disconnect observer before wiping DOM (avoid ghost observations)
   coverIO.disconnect();
@@ -1856,10 +1915,7 @@ function render() {
   grid.innerHTML = '';
 
   if (!list.length) {
-    var msg = document.createElement('div');
-    msg.className = 'state-msg';
-    msg.innerHTML = '<div class="icon">🔍</div><h3>No games found</h3><p>Try adjusting your search or filter.</p>';
-    grid.appendChild(msg);
+    grid.appendChild(emptyState());
     document.getElementById('statsBar').style.display = 'none';
     return;
   }
