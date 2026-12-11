@@ -282,7 +282,11 @@ header {
 .fab-wrap.open .fmenu { display: flex; }
 
 .fp-head { display: flex; align-items: center; gap: 9px; color: #3ddc84; }
-.fp-head .hb-ico { width: 22px; height: 22px; flex-shrink: 0; }
+.fp-head .hb-ico {
+  width: 26px; height: 26px; flex-shrink: 0; padding: 5px;
+  box-sizing: content-box; border-radius: 50%;
+  background: rgba(37,211,102,.14); border: 1px solid rgba(37,211,102,.35);
+}
 .fp-head strong { display: block; color: var(--text);
   font-family: 'Syne', sans-serif; font-weight: 700; font-size: .78rem;
   letter-spacing: .05em; text-transform: uppercase; }
@@ -907,7 +911,7 @@ header {
       <svg class="hb-ico" aria-hidden="true"><use href="#ico-whatsapp"/></svg>
       <div>
         <strong>24/7 Chat support</strong>
-        <span>Send your enquiries here</span>
+        <span>Send your enquiry here</span>
       </div>
     </div>
     <form class="fp-form" id="fabForm">
