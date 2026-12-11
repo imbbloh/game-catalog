@@ -1616,6 +1616,20 @@ function storeLabel(g, pc) {
 }
 
 // ── Render one card ─────────────────────────────────────────────────────────
+// Opens a URL in a new tab. A synthesized link click rather than
+// window.open(url, '_blank', 'noopener'): passing a features string makes some
+// browsers treat the call as a popup and block it, whereas a link click is
+// never popup-blocked. rel=noopener still keeps the new tab from reaching back
+// into this one.
+function openTab(url) {
+  if (!url) return;
+  var a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 function makeCard(game) {
   var pc       = platClass(game);
   var platLbl  = (pc === 'code') ? codeLabel(game) : (game.platform || (pc === 'ns' ? 'Nintendo' : pc === 'ps' ? 'PlayStation' : ''));
@@ -1645,7 +1659,7 @@ function makeCard(game) {
     el.style.cursor = 'pointer';
     el.addEventListener('click', function(e) {
       e.stopPropagation();
-      window.open(carousellUrl, '_blank', 'noopener');
+      openTab(carousellUrl);
     });
   }
 
@@ -2130,7 +2144,7 @@ directLoad.then(function(games) {
     var msg = typed ? 'Hi! I\'m looking for: ' + typed : browsingMessage();
     var url = waUrl(msg);
     if (!url) return;
-    window.open(url, '_blank', 'noopener');
+    openTab(url);
     // Cleared so the next enquiry starts from whatever they are searching for
     // then, rather than repeating the last question.
     field.value = '';
