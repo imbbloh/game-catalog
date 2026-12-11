@@ -273,8 +273,47 @@ header {
 }
 .fab:hover { transform: translateY(-2px); border-color: #25d366; background: #204a33; }
 .fab-ico { width: 21px; height: 21px; }
-.fmenu { display: none; flex-direction: column; gap: 7px; align-items: flex-end; }
+/* The composer panel. Opens above the button; the whole thing is one card
+   rather than a stack of pills, because the field is the point of it. */
+.fmenu { display: none; flex-direction: column; gap: 10px; width: 272px;
+  padding: 13px; border-radius: 14px;
+  background: var(--surface2); border: 1px solid var(--border);
+  box-shadow: 0 14px 34px rgba(0,0,0,.6); }
 .fab-wrap.open .fmenu { display: flex; }
+
+.fp-head { display: flex; align-items: center; gap: 9px; color: #3ddc84; }
+.fp-head .hb-ico { width: 19px; height: 19px; flex-shrink: 0; }
+.fp-head strong { display: block; color: var(--text);
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: .72rem;
+  letter-spacing: .05em; text-transform: uppercase; }
+.fp-head span { display: block; margin-top: 2px; color: var(--muted);
+  font-family: 'DM Mono', monospace; font-size: .6rem; }
+
+.fp-form { display: flex; gap: 7px; }
+#fabAsk {
+  flex: 1 1 auto; min-width: 0;
+  padding: 9px 11px; border-radius: 9px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  font-family: 'DM Sans', sans-serif; font-size: .8rem;
+}
+#fabAsk::placeholder { color: var(--muted); opacity: .75; }
+#fabAsk:focus { outline: none; border-color: #25d366; }
+.fp-send {
+  flex: 0 0 auto; width: 38px; border-radius: 9px; cursor: pointer;
+  border: 1px solid rgba(37,211,102,.6); background: #1b3b2a; color: #3ddc84;
+  display: flex; align-items: center; justify-content: center; transition: all .15s;
+}
+.fp-send svg { width: 16px; height: 16px; }
+.fp-send:hover { background: #204a33; border-color: #25d366; }
+
+/* Secondary destinations, kept small so the field stays the obvious action. */
+.fp-alt { display: flex; gap: 7px; }
+.fp-alt .fitem { flex: 1 1 0; justify-content: center; padding: 7px 8px;
+  font-size: .6rem; box-shadow: none; }
+.fp-alt .fitem:hover { transform: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .fitem {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 9px 14px; border-radius: 24px; white-space: nowrap;
@@ -869,18 +908,32 @@ header {
 
 <!-- Floating contact. Pointer devices only (see CSS) — hidden on touch and narrow screens. -->
 <div class="fab-wrap" id="fabWrap" hidden>
-  <div class="fmenu">
-    <a class="fitem wa" id="fabWhatsapp" hidden target="_blank" rel="noopener">
-      <svg class="hb-ico" aria-hidden="true"><use href="#ico-whatsapp"/></svg>Chat support &mdash; 24h
-    </a>
-    <a class="fitem tg" id="fabTelegram" hidden target="_blank" rel="noopener">
-      <svg class="hb-ico" aria-hidden="true"><use href="#ico-telegram"/></svg>Message on Telegram
-    </a>
-    <a class="fitem cs" id="fabCarousell" hidden target="_blank" rel="noopener">
-      <svg class="hb-ico" aria-hidden="true"><use href="#ico-cart"/></svg>Buy on Carousell
-    </a>
+  <div class="fmenu" id="fabPanel" role="dialog" aria-label="Chat support">
+    <div class="fp-head">
+      <svg class="hb-ico" aria-hidden="true"><use href="#ico-whatsapp"/></svg>
+      <div>
+        <strong>Chat support</strong>
+        <span>Replies 24h &middot; ask about any title</span>
+      </div>
+    </div>
+    <form class="fp-form" id="fabForm">
+      <label class="sr-only" for="fabAsk">What are you looking for?</label>
+      <input type="text" id="fabAsk" placeholder="Which game are you after?"
+             autocomplete="off" maxlength="160">
+      <button type="submit" class="fp-send" id="fabSend" aria-label="Open WhatsApp with this message">
+        <svg aria-hidden="true"><use href="#ico-telegram"/></svg>
+      </button>
+    </form>
+    <div class="fp-alt">
+      <a class="fitem tg" id="fabTelegram" hidden target="_blank" rel="noopener">
+        <svg class="hb-ico" aria-hidden="true"><use href="#ico-telegram"/></svg>Telegram
+      </a>
+      <a class="fitem cs" id="fabCarousell" hidden target="_blank" rel="noopener">
+        <svg class="hb-ico" aria-hidden="true"><use href="#ico-cart"/></svg>Carousell
+      </a>
+    </div>
   </div>
-  <button type="button" class="fab" id="fabBtn" aria-label="Chat support">
+  <button type="button" class="fab" id="fabBtn" aria-label="Chat support" aria-expanded="false">
     <svg class="fab-ico" aria-hidden="true"><use href="#ico-whatsapp"/></svg>
   </button>
 </div>
@@ -1807,7 +1860,6 @@ function getFiltered() {
 function render() {
   // Disconnect observer before wiping DOM (avoid ghost observations)
   coverIO.disconnect();
-  refreshWaContext();
 
   var grid = document.getElementById('gameGrid');
   var list = getFiltered();
@@ -1962,7 +2014,7 @@ directLoad.then(function(games) {
   var wa = wire('lnkWhatsapp', waHeaderUrl());
   var tg = wire('lnkTelegram', CONTACT.telegram);
   var cs = wire('lnkCarousell', CONTACT.carousell);
-  var fwa = wire('fabWhatsapp', waUrl());
+  var fwa = !!(CONTACT && CONTACT.whatsapp);   // the composer builds its own URL on submit
   var ftg = wire('fabTelegram', CONTACT.telegram);
   var fcs = wire('fabCarousell', CONTACT.carousell);
   // no destinations, no floating button
@@ -1973,14 +2025,6 @@ directLoad.then(function(games) {
 // Keep the two general WhatsApp links describing whatever the visitor is
 // actually looking at, so the chat opens with context rather than "hi".
 // Called from render(), which runs on every filter and search change.
-// Only the floating button follows the visitor's context; the header link is
-// set once and stays a bare click-to-chat.
-function refreshWaContext() {
-  var el = document.getElementById('fabWhatsapp');
-  var url = waUrl(browsingMessage());
-  if (el && !el.hidden && url) el.href = url;
-}
-
 // ── FAQ panel ───────────────────────────────────────────────────────────────
 (function faqPanel() {
   var ovl = document.getElementById('faqOvl');
@@ -2006,15 +2050,46 @@ function refreshWaContext() {
 // ── Floating contact ────────────────────────────────────────────────────────
 (function floatingContact() {
   var wrap = document.getElementById('fabWrap');
-  document.getElementById('fabBtn').addEventListener('click', function(e) {
+  var btn   = document.getElementById('fabBtn');
+  var field = document.getElementById('fabAsk');
+  var form  = document.getElementById('fabForm');
+
+  var setOpen = function(on) {
+    wrap.classList.toggle('open', on);
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (!on) return;
+    // Whatever they typed in the catalogue's own search is almost always what
+    // they came to ask about, so start from it rather than an empty box.
+    if (!field.value && curSearch) field.value = curSearch;
+    field.focus();
+    field.select();
+  };
+
+  btn.addEventListener('click', function(e) {
     e.stopPropagation();
-    wrap.classList.toggle('open');
+    setOpen(!wrap.classList.contains('open'));
   });
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var typed = field.value.trim();
+    // An empty box is not a dead end: fall back to describing what they are
+    // browsing, which is what the button did before it grew a field.
+    var msg = typed ? 'Hi! I\'m looking for: ' + typed : browsingMessage();
+    var url = waUrl(msg);
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
+    // Cleared so the next opening starts from whatever they are searching for
+    // then, rather than repeating the last question.
+    field.value = '';
+    setOpen(false);
+  });
+
   document.addEventListener('click', function(e) {
-    if (!wrap.contains(e.target)) wrap.classList.remove('open');
+    if (!wrap.contains(e.target)) setOpen(false);
   });
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') wrap.classList.remove('open');
+    if (e.key === 'Escape' && wrap.classList.contains('open')) setOpen(false);
   });
 })();
 
