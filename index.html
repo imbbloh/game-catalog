@@ -1879,6 +1879,9 @@ function showErr(msg) {
 // on this site, and Android in-app browsers refuse plain http://.
 var CONTACT = {
   whatsapp:  'https://wa.me/6585282712',
+  // The header button alone uses the username form; everything else uses the
+  // number above.
+  whatsappHeader: 'https://wa.me/imbblohgames',
   telegram:  'https://t.me/imbblohgames',
   carousell: 'https://www.carousell.sg/u/im.bbloh/',
   reviews:   'https://www.carousell.sg/u/im.bbloh/?filter=0&sort=newest&tab=reviews',
@@ -1888,12 +1891,21 @@ var CONTACT = {
 // the link is a plain click-to-chat. wa.me takes the message in ?text=, so it
 // must be percent-encoded; encodeURIComponent leaves no character that would
 // break out of the query.
-function waUrl(text) {
+function waUrl(text, base) {
   // `var` hoisting means CONTACT can exist but be undefined if this is ever
   // called from higher up the file again; a missing link is recoverable, a
   // thrown TypeError here would stop the rest of the script dead.
-  if (typeof CONTACT === 'undefined' || !CONTACT || !CONTACT.whatsapp) return '';
-  return CONTACT.whatsapp + (text ? '?text=' + encodeURIComponent(text) : '');
+  var root = base || (typeof CONTACT !== 'undefined' && CONTACT ? CONTACT.whatsapp : '');
+  if (!root) return '';
+  return root + (text ? '?text=' + encodeURIComponent(text) : '');
+}
+
+// The header's own destination, kept separate so the rest of the page is
+// unaffected if one of the two forms stops resolving.
+function waHeaderUrl(text) {
+  var root = (typeof CONTACT !== 'undefined' && CONTACT)
+    ? (CONTACT.whatsappHeader || CONTACT.whatsapp) : '';
+  return waUrl(text, root);
 }
 
 var FILTER_WORD = { ns: 'Nintendo Switch games', ps: 'PlayStation games', code: 'digital codes' };
@@ -1946,7 +1958,7 @@ directLoad.then(function(games) {
     el.hidden = false;
     return true;
   };
-  var wa = wire('lnkWhatsapp', waUrl());
+  var wa = wire('lnkWhatsapp', waHeaderUrl());
   var tg = wire('lnkTelegram', CONTACT.telegram);
   var cs = wire('lnkCarousell', CONTACT.carousell);
   var fwa = wire('fabWhatsapp', waUrl());
@@ -1961,11 +1973,13 @@ directLoad.then(function(games) {
 // actually looking at, so the chat opens with context rather than "hi".
 // Called from render(), which runs on every filter and search change.
 function refreshWaContext() {
-  var url = waUrl(browsingMessage());
-  ['lnkWhatsapp', 'fabWhatsapp'].forEach(function(id) {
+  var msg = browsingMessage();
+  var set = function(id, url) {
     var el = document.getElementById(id);
-    if (el && !el.hidden) el.href = url;
-  });
+    if (el && !el.hidden && url) el.href = url;
+  };
+  set('lnkWhatsapp', waHeaderUrl(msg));
+  set('fabWhatsapp', waUrl(msg));
 }
 
 // ── FAQ panel ───────────────────────────────────────────────────────────────
