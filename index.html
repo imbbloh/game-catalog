@@ -637,6 +637,22 @@ header {
 
 .view-link:hover { opacity: 1; }
 
+/* Asks about this one game on WhatsApp. Pushed to the left of the store link;
+   on its own it simply sits there instead. */
+.ask-link {
+  margin-right: auto;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: .62rem; color: #3ddc84;
+  text-decoration: none; font-family: 'Syne', sans-serif;
+  font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  opacity: .72; transition: opacity .15s;
+}
+.ask-link svg { width: 12px; height: 12px; flex-shrink: 0; }
+.ask-link:hover { opacity: 1; }
+/* With no store link to sit beside, it takes that slot rather than stranding
+   itself on the left of an otherwise empty row. */
+.ask-link:only-child { margin-right: 0; }
+
 /* ── State messages ── */
 .state-msg {
   text-align: center; padding: 60px 20px;
@@ -1648,15 +1664,42 @@ function makeCard(game) {
   card.appendChild(body);
 
   // ── footer ──
-  if (fullUrl) {
+  // Built when there is anything to put in it: the store link, the ask-about
+  // button, or both.
+  var askUrl = waUrl('Hi! I\'m interested in "' + game.title + '"'
+                     + (platLbl ? ' (' + platLbl + ')' : '') + '. Is it available?');
+  if (fullUrl || askUrl) {
     var footer = document.createElement('div');
     footer.className = 'card-footer';
-    var a = document.createElement('a');
-    a.href = fullUrl; a.target = '_blank'; a.rel = 'noopener';
-    // Name the destination store per platform; unknown platforms stay generic.
-    a.className = 'view-link'; a.textContent = storeLabel(game, pc);
-    a.addEventListener('click', function(e) { e.stopPropagation(); });
-    footer.appendChild(a);
+
+    if (askUrl) {
+      // Sits left of the store link. The card body opens the Carousell listing
+      // on click, so this stops the event from reaching it.
+      var ask = document.createElement('a');
+      ask.className = 'ask-link'; ask.href = askUrl;
+      ask.target = '_blank'; ask.rel = 'noopener';
+      ask.title = 'Ask about this on WhatsApp';
+      ask.setAttribute('aria-label', 'Ask about ' + game.title + ' on WhatsApp');
+      ask.addEventListener('click', function(e) { e.stopPropagation(); });
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('aria-hidden', 'true');
+      var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#ico-whatsapp');
+      svg.appendChild(use);
+      ask.appendChild(svg);
+      ask.appendChild(document.createTextNode('Ask'));
+      footer.appendChild(ask);
+    }
+
+    if (fullUrl) {
+      var a = document.createElement('a');
+      a.href = fullUrl; a.target = '_blank'; a.rel = 'noopener';
+      // Name the destination store per platform; unknown platforms stay generic.
+      a.className = 'view-link'; a.textContent = storeLabel(game, pc);
+      a.addEventListener('click', function(e) { e.stopPropagation(); });
+      footer.appendChild(a);
+    }
+
     card.appendChild(footer);
   }
 
@@ -1764,6 +1807,7 @@ function getFiltered() {
 function render() {
   // Disconnect observer before wiping DOM (avoid ghost observations)
   coverIO.disconnect();
+  refreshWaContext();
 
   var grid = document.getElementById('gameGrid');
   var list = getFiltered();
@@ -1869,6 +1913,25 @@ var CONTACT = {
   reviews:   'https://www.carousell.sg/u/im.bbloh/?filter=0&sort=newest&tab=reviews',
 };
 
+// Opens WhatsApp with a message already typed. `text` is optional — without it
+// the link is a plain click-to-chat. wa.me takes the message in ?text=, so it
+// must be percent-encoded; encodeURIComponent leaves no character that would
+// break out of the query.
+function waUrl(text) {
+  if (!CONTACT.whatsapp) return '';
+  return CONTACT.whatsapp + (text ? '?text=' + encodeURIComponent(text) : '');
+}
+
+var FILTER_WORD = { ns: 'Nintendo Switch games', ps: 'PlayStation games', code: 'digital codes' };
+
+// What the visitor is looking at right now, phrased for the agent reading it.
+function browsingMessage() {
+  if (curSearch) return 'Hi! I\'m looking for "' + curSearch + '" in your game catalog.';
+  var what = FILTER_WORD[curFilter];
+  return what ? 'Hi! I\'m browsing your ' + what + '.'
+              : 'Hi! I\'m browsing your game catalog.';
+}
+
 (function contactLinks() {
   var wire = function(id, url) {
     var el = document.getElementById(id);
@@ -1878,16 +1941,27 @@ var CONTACT = {
     el.hidden = false;
     return true;
   };
-  var wa = wire('lnkWhatsapp', CONTACT.whatsapp);
+  var wa = wire('lnkWhatsapp', waUrl());
   var tg = wire('lnkTelegram', CONTACT.telegram);
   var cs = wire('lnkCarousell', CONTACT.carousell);
-  var fwa = wire('fabWhatsapp', CONTACT.whatsapp);
+  var fwa = wire('fabWhatsapp', waUrl());
   var ftg = wire('fabTelegram', CONTACT.telegram);
   var fcs = wire('fabCarousell', CONTACT.carousell);
   // no destinations, no floating button
   if (fwa || ftg || fcs) document.getElementById('fabWrap').hidden = false;
   void wa; void tg; void cs;
 })();
+
+// Keep the two general WhatsApp links describing whatever the visitor is
+// actually looking at, so the chat opens with context rather than "hi".
+// Called from render(), which runs on every filter and search change.
+function refreshWaContext() {
+  var url = waUrl(browsingMessage());
+  ['lnkWhatsapp', 'fabWhatsapp'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && !el.hidden) el.href = url;
+  });
+}
 
 // ── FAQ panel ───────────────────────────────────────────────────────────────
 (function faqPanel() {
