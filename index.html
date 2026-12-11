@@ -1901,11 +1901,12 @@ function waUrl(text, base) {
 }
 
 // The header's own destination, kept separate so the rest of the page is
-// unaffected if one of the two forms stops resolving.
-function waHeaderUrl(text) {
+// unaffected if one of the two forms stops resolving. Plain click-to-chat: no
+// prefilled message, unlike the floating button and the per-card Ask links.
+function waHeaderUrl() {
   var root = (typeof CONTACT !== 'undefined' && CONTACT)
     ? (CONTACT.whatsappHeader || CONTACT.whatsapp) : '';
-  return waUrl(text, root);
+  return waUrl('', root);
 }
 
 var FILTER_WORD = { ns: 'Nintendo Switch games', ps: 'PlayStation games', code: 'digital codes' };
@@ -1972,14 +1973,12 @@ directLoad.then(function(games) {
 // Keep the two general WhatsApp links describing whatever the visitor is
 // actually looking at, so the chat opens with context rather than "hi".
 // Called from render(), which runs on every filter and search change.
+// Only the floating button follows the visitor's context; the header link is
+// set once and stays a bare click-to-chat.
 function refreshWaContext() {
-  var msg = browsingMessage();
-  var set = function(id, url) {
-    var el = document.getElementById(id);
-    if (el && !el.hidden && url) el.href = url;
-  };
-  set('lnkWhatsapp', waHeaderUrl(msg));
-  set('fabWhatsapp', waUrl(msg));
+  var el = document.getElementById('fabWhatsapp');
+  var url = waUrl(browsingMessage());
+  if (el && !el.hidden && url) el.href = url;
 }
 
 // ── FAQ panel ───────────────────────────────────────────────────────────────
