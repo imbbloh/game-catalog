@@ -1871,6 +1871,43 @@ function showErr(msg) {
 
 // ── Boot ────────────────────────────────────────────────────────────────────
 // Render from cache instantly, then refresh in background
+// ── Contact links ───────────────────────────────────────────────────────────
+// Fill these in and the buttons appear. Left empty, every Telegram/Carousell
+// button stays hidden — better than shipping a "Buy on Carousell" button that
+// goes nowhere.
+// Both need the scheme spelled out — a bare "t.me/..." would resolve as a path
+// on this site, and Android in-app browsers refuse plain http://.
+var CONTACT = {
+  whatsapp:  'https://wa.me/imbblohgames',
+  telegram:  'https://t.me/imbblohgames',
+  carousell: 'https://www.carousell.sg/u/im.bbloh/',
+  reviews:   'https://www.carousell.sg/u/im.bbloh/?filter=0&sort=newest&tab=reviews',
+};
+
+// Opens WhatsApp with a message already typed. `text` is optional — without it
+// the link is a plain click-to-chat. wa.me takes the message in ?text=, so it
+// must be percent-encoded; encodeURIComponent leaves no character that would
+// break out of the query.
+function waUrl(text) {
+  // `var` hoisting means CONTACT can exist but be undefined if this is ever
+  // called from higher up the file again; a missing link is recoverable, a
+  // thrown TypeError here would stop the rest of the script dead.
+  if (typeof CONTACT === 'undefined' || !CONTACT || !CONTACT.whatsapp) return '';
+  return CONTACT.whatsapp + (text ? '?text=' + encodeURIComponent(text) : '');
+}
+
+var FILTER_WORD = { ns: 'Nintendo Switch games', ps: 'PlayStation games', code: 'digital codes' };
+
+// What the visitor is looking at right now, phrased for the agent reading it.
+function browsingMessage() {
+  if (typeof FILTER_WORD === 'undefined') return 'Hi! I\'m browsing your game catalog.';
+  if (curSearch) return 'Hi! I\'m looking for "' + curSearch + '" in your game catalog.';
+  var what = FILTER_WORD[curFilter];
+  return what ? 'Hi! I\'m browsing your ' + what + '.'
+              : 'Hi! I\'m browsing your game catalog.';
+}
+
+// ── Catalog load ────────────────────────────────────────────────────────────
 var cached = getCachedGames();
 if (cached && cached.length) {
   allGames = cached;
@@ -1899,38 +1936,6 @@ directLoad.then(function(games) {
     render();
   }
 }).catch(function() {});
-
-// ── Contact links ───────────────────────────────────────────────────────────
-// Fill these in and the buttons appear. Left empty, every Telegram/Carousell
-// button stays hidden — better than shipping a "Buy on Carousell" button that
-// goes nowhere.
-// Both need the scheme spelled out — a bare "t.me/..." would resolve as a path
-// on this site, and Android in-app browsers refuse plain http://.
-var CONTACT = {
-  whatsapp:  'https://wa.me/imbblohgames',
-  telegram:  'https://t.me/imbblohgames',
-  carousell: 'https://www.carousell.sg/u/im.bbloh/',
-  reviews:   'https://www.carousell.sg/u/im.bbloh/?filter=0&sort=newest&tab=reviews',
-};
-
-// Opens WhatsApp with a message already typed. `text` is optional — without it
-// the link is a plain click-to-chat. wa.me takes the message in ?text=, so it
-// must be percent-encoded; encodeURIComponent leaves no character that would
-// break out of the query.
-function waUrl(text) {
-  if (!CONTACT.whatsapp) return '';
-  return CONTACT.whatsapp + (text ? '?text=' + encodeURIComponent(text) : '');
-}
-
-var FILTER_WORD = { ns: 'Nintendo Switch games', ps: 'PlayStation games', code: 'digital codes' };
-
-// What the visitor is looking at right now, phrased for the agent reading it.
-function browsingMessage() {
-  if (curSearch) return 'Hi! I\'m looking for "' + curSearch + '" in your game catalog.';
-  var what = FILTER_WORD[curFilter];
-  return what ? 'Hi! I\'m browsing your ' + what + '.'
-              : 'Hi! I\'m browsing your game catalog.';
-}
 
 (function contactLinks() {
   var wire = function(id, url) {
