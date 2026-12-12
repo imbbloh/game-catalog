@@ -698,6 +698,13 @@ header {
 }
 
 .state-msg .icon { font-size: 2.6rem; margin-bottom: 12px; }
+.state-msg .dym { margin-bottom: 10px; font-size: .85rem; color: var(--muted); }
+.state-msg .dym button {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--accent); font: inherit; font-weight: 500;
+  border-bottom: 1px solid rgba(240,193,64,.45);
+}
+.state-msg .dym button:hover { color: #f7d27a; border-bottom-color: var(--accent); }
 .empty-cta {
   display: inline-flex; align-items: center; gap: 9px; margin-top: 18px;
   padding: 11px 20px; border-radius: 24px;
@@ -1883,6 +1890,52 @@ function getFiltered() {
 // A search that finds nothing is the warmest traffic on the page: someone who
 // named a game and wants it. Rather than a dead end, offer to source it — one
 // click into WhatsApp with their own words already in the message.
+// Edit distance, capped: we only care whether two words are within a typo or
+// two of each other, so give up as soon as the row's best is already over the
+// limit. Keeps a 900-title scan cheap.
+function editWithin(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  var prev = [], cur = [], i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    var best = i;
+    for (j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1,
+                        prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      if (cur[j] < best) best = cur[j];
+    }
+    if (best > max) return false;
+    prev = cur.slice();
+  }
+  return prev[b.length] <= max;
+}
+
+// "Pokemom" should not dead-end when 34 Pokémon titles are in stock. Looks for
+// a word in the catalogue that the last search word is a typo away from, and
+// only accepts it if searching for it would actually return something.
+function didYouMean(query) {
+  var words = searchNorm(query).split(' ').filter(Boolean);
+  if (!words.length) return '';
+  var word = words[words.length - 1];
+  if (word.length < 4) return '';          // too short to tell a typo from a different word
+
+  var max = word.length <= 5 ? 1 : 2;
+  var counts = {};
+  allGames.forEach(function(g) {
+    var key = g._searchKey || (g._searchKey = searchNorm(g.title));
+    key.split(' ').forEach(function(w) {
+      if (w.length < 4 || w === word) return;
+      if (!editWithin(word, w, max)) return;
+      counts[w] = (counts[w] || 0) + 1;
+    });
+  });
+
+  var best = '', bestN = 0;
+  for (var w in counts) if (counts[w] > bestN) { best = w; bestN = counts[w]; }
+  return best;
+}
+
 function emptyState() {
   var box = document.createElement('div');
   box.className = 'state-msg';
@@ -1895,9 +1948,35 @@ function emptyState() {
   h.textContent = curSearch ? 'No match for “' + curSearch + '”' : 'No games found';
   box.appendChild(h);
 
+  // A near-miss is worth more than any message: it leads to games already in
+  // stock. Offered above the copy so it is read first.
+  var guess = curSearch ? didYouMean(curSearch) : '';
+  if (guess) {
+    var words = searchNorm(curSearch).split(' ').filter(Boolean);
+    words[words.length - 1] = guess;
+    var fixed = words.join(' ');
+
+    var dym = document.createElement('p');
+    dym.className = 'dym';
+    dym.appendChild(document.createTextNode('Did you mean '));
+    var link = document.createElement('button');
+    link.type = 'button';
+    // Searching is case-insensitive, but the suggestion is read as a title, so
+    // show it capitalised rather than in the normalised lower case.
+    link.textContent = fixed.replace(/\b[a-z]/g, function(c) { return c.toUpperCase(); });
+    link.addEventListener('click', function() {
+      var el = document.getElementById('searchInput');
+      el.value = fixed;
+      applySearch(fixed);
+    });
+    dym.appendChild(link);
+    dym.appendChild(document.createTextNode('?'));
+    box.appendChild(dym);
+  }
+
   var p = document.createElement('p');
   p.textContent = curSearch
-    ? 'It may not be listed yet — we can usually source it. Ask and we\'ll check stock for you.'
+    ? 'Check the spelling, or it may not be listed yet — we can usually source it.'
     : 'Nothing here under this filter. Tell us what you are after and we\'ll check.';
   box.appendChild(p);
 
@@ -1914,7 +1993,7 @@ function emptyState() {
     use.setAttribute('href', '#ico-whatsapp');
     svg.appendChild(use);
     a.appendChild(svg);
-    a.appendChild(document.createTextNode(curSearch ? 'Ask about this title' : 'Ask on WhatsApp'));
+    a.appendChild(document.createTextNode('Chat now'));
     box.appendChild(a);
   }
   return box;
