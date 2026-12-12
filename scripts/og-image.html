@@ -1,55 +1,41 @@
-<!-- Source for assets/og-image.png, the link-preview card. Re-render at 1200x440:
-     npx playwright screenshot --viewport-size=1200,440 --wait-for-timeout=1500 \
+<!-- Source for assets/og-image.png, the link-preview card. Re-render at 1200x1200:
+     npx playwright screenshot --viewport-size=1200,1200 --wait-for-timeout=1500 \
        scripts/og-image.html assets/og-image.png
-     The canvas is 1200x440 (2.7:1) rather than the usual 1.91:1 because chat
-     apps scale the image to the bubble's width and keep its aspect ratio, so a
-     taller frame just adds dead space above and below the artwork. Keep
-     og:image:width/height in index.html in step with whatever is rendered.
      Bump the ?v= on the og:image URL in index.html afterwards so chat apps
      refetch it instead of serving their cached copy.
 
-     Composition rule: WhatsApp shows a COMPACT card when the link sits inside a
-     longer message, and that card is the centre SQUARE of this image — here the
-     middle 440x440, x=380..820. So the logo, wordmark and subtitle are stacked
-     and sized to fit inside that square; a wordmark wider than 440px gets
-     sliced into letter fragments there. The pills run wider on purpose: they
-     are trimmed in the square and fill out the wide card. -->
-<!DOCTYPE html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
+     Square on purpose. WhatsApp shows a compact card whenever a link sits in a
+     message with other text, and that card is the image's centre SQUARE — a
+     wide card got sliced there. A square image is shown whole, so nothing is
+     cropped and nothing is wasted.
+
+     Two constraints on the composition:
+     - It is seen at roughly 96px in that compact card, so the lockup is large
+       and the pills are gone; at that size their text was only noise.
+     - Other platforms (Twitter, Facebook) crop a square to about 1.91:1, which
+       keeps y 286..914. The lockup sits at y 337..863, inside that band.
+-->
+<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"><style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{width:1200px;height:440px;background:#0d0d10;color:#eeeef2;
+  body{width:1200px;height:1200px;background:#0d0d10;color:#eeeef2;
        font-family:'DM Mono',monospace;overflow:hidden;position:relative}
-  /* faint platform glow, same hues the cards use */
-  .glow{position:absolute;border-radius:50%;filter:blur(110px);opacity:.30}
-  .g1{width:430px;height:430px;background:#e00000;left:-140px;top:-160px}
-  .g2{width:430px;height:430px;background:#0070d1;right:-130px;bottom:-170px}
-  .g3{width:300px;height:300px;background:#ffdc00;right:290px;top:-175px;opacity:.14}
+  .glow{position:absolute;border-radius:50%;filter:blur(150px);opacity:.34}
+  .g1{width:760px;height:760px;background:#e00000;left:-240px;top:-240px}
+  .g2{width:760px;height:760px;background:#0070d1;right:-230px;bottom:-250px}
+  .g3{width:520px;height:520px;background:#ffdc00;right:120px;top:-290px;opacity:.13}
   .wrap{position:relative;height:100%;display:flex;flex-direction:column;
-        align-items:center;justify-content:center;gap:20px;text-align:center}
-  .lockup{display:flex;flex-direction:column;align-items:center;gap:8px}
-  .lockup img{width:112px;height:112px;object-fit:contain}
-  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:60px;letter-spacing:-.02em;line-height:1}
-  /* the tracking adds a trailing gap, so pad the left to keep it optically centred */
-  .sub{font-size:20px;color:#7a7a90;letter-spacing:.34em;text-transform:uppercase;
-       margin-top:8px;padding-left:.34em}
-  .pills{display:flex;justify-content:center;gap:14px}
-  .p{display:flex;align-items:center;gap:10px;padding:11px 22px;border-radius:999px;
-     border:1px solid;font-size:21px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
-  .p img{width:23px;height:23px}
-  .ns{color:#ff5555;border-color:rgba(224,0,0,.55);background:rgba(224,0,0,.12)}
-  .ps{color:#44aaff;border-color:rgba(0,112,209,.55);background:rgba(0,112,209,.12)}
-  .cd{color:#ffdc00;border-color:rgba(255,220,0,.5);background:rgba(255,220,0,.10)}
-</style></head><body>
-<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
-<div class="wrap">
-  <div class="lockup">
-    <img src="../assets/logo.png">
-    <div><h1>imbbloh</h1><div class="sub">game catalog</div></div>
-  </div>
-  <div class="pills">
-    <span class="p ns"><img src="../assets/nintendo-switch.svg">Nintendo Switch</span>
-    <span class="p ps"><img src="../assets/playstation.svg">PlayStation</span>
-    <span class="p cd">Digital Codes</span>
-  </div>
-</div></body></html>
+        align-items:center;justify-content:center;gap:34px;text-align:center}
+  .lockup{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .lockup img{width:300px;height:300px;object-fit:contain}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:146px;letter-spacing:-.025em;line-height:1}
+  .sub{font-size:40px;color:#8d8da4;letter-spacing:.34em;text-transform:uppercase;
+       margin-top:14px;padding-left:.34em}
+  .pills{display:flex;justify-content:center;gap:18px}
+  .p{display:flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;
+     border:2px solid;font-size:26px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+  .p img{width:28px;height:28px}
+  .ns{color:#ff5555;border-color:rgba(224,0,0,.6);background:rgba(224,0,0,.14)}
+  .ps{color:#44aaff;border-color:rgba(0,112,209,.6);background:rgba(0,112,209,.14)}
+  .cd{color:#ffdc00;border-color:rgba(255,220,0,.55);background:rgba(255,220,0,.12)}
+</style></head><body><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="wrap"><div class="lockup"><img src="../assets/logo.png"><div><h1>imbbloh</h1><div class="sub">game catalog</div></div></div></div></body></html>
+
