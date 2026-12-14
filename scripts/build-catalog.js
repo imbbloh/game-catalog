@@ -83,7 +83,10 @@ async function fetchTab(tabName, type) {
       premiumPrice: toPrice(val(row, idx.premium)),
       codePrice:    toPrice(val(row, idx.price)),
       platform:     val(row, idx.platform).trim(),
-      storeUrl:     val(row, idx.url).trim(),
+      // idx.url is a pinned column, and in the code tabs it holds the
+      // Carousell listing rather than a storefront. Keep only real store
+      // pages; the Raw Data - Digital Codes pass fills the rest in below.
+      storeUrl:     (u => isStoreUrl(u) ? u : '')(val(row, idx.url).trim()),
       eshopTitle:   val(row, idx.eshop).trim(),
       coverUrl:     rowCover(row),
       carousellUrl: val(row, idx.carousell).trim(),
@@ -238,6 +241,14 @@ async function fetchRawCodeUrls() {
     if (u) { g.storeUrl = u; codeHits++; }
   });
   console.log(`Store URLs from ${RAW_CODES_TAB}: ${codeHits}/${games.filter(g => g.type === 'code').length} code games`);
+
+  // Nothing that is not a storefront page should reach games.json under
+  // storeUrl, whichever column it came from.
+  const notStore = games.filter(g => g.storeUrl && !isStoreUrl(g.storeUrl));
+  if (notStore.length) {
+    console.warn(`Dropping ${notStore.length} storeUrl values that are not storefront pages, e.g. ${notStore[0].title}: ${notStore[0].storeUrl}`);
+    notStore.forEach(g => { g.storeUrl = ''; });
+  }
   if (!games.length) {
     console.error('No games parsed — refusing to write an empty games.json');
     process.exit(1);
