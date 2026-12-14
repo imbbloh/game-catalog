@@ -58,17 +58,28 @@ Format: Game title | Product type | Platform | Price.
 </body></html>
 """
 
+# slim CSV for the WhatsApp agent: title, type, platform and prices only
+buf = io.StringIO()
+w = csv.writer(buf, lineterminator="\n")
+w.writerow(["Game Title", "Product Type", "Platform", "Normal Price (SGD)", "Premium Price (SGD)"])
+for r in body:
+    w.writerow((r + [""] * 5)[:5])
+agent_csv = buf.getvalue()
+
 # only rewrite files if something other than the "Last updated" time changed
 strip = lambda t: re.sub(r"Last updated [^.]*\.", "", t)
 old = open("prices.html", encoding="utf-8").read() if os.path.exists("prices.html") else ""
 old_lite = open("prices-lite.html", encoding="utf-8").read() if os.path.exists("prices-lite.html") else ""
-if strip(old) == strip(page) and strip(old_lite) == strip(lite):
+old_agent = open("prices-agent.csv", encoding="utf-8").read() if os.path.exists("prices-agent.csv") else ""
+if strip(old) == strip(page) and strip(old_lite) == strip(lite) and old_agent == agent_csv:
     print("No changes - nothing to update")
     raise SystemExit(0)
 with open("prices.html", "w", encoding="utf-8") as f:
     f.write(page)
 with open("prices-lite.html", "w", encoding="utf-8") as f:
     f.write(lite)
+with open("prices-agent.csv", "w", encoding="utf-8", newline="") as f:
+    f.write(agent_csv)
 with open("prices.csv", "w", encoding="utf-8", newline="") as f:
     f.write(raw)
 print(f"Wrote prices.html with {len(body)} items")
