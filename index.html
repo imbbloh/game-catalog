@@ -1388,6 +1388,15 @@ function firstSuccess(promises) {
   });
 }
 
+// Shared by the raw-tab readers: which columns hold pictures rather than links,
+// and what a picture URL looks like regardless of the column it came from.
+var IMG_COL_RE   = /cover|image|thumb|photo|art/;
+var STORE_COL_RE = /eshop url|store url|game url|official/;
+function isImageUrl(u) {
+  return /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u) ||
+         /(^https?:\/\/)(assets\.nintendo\.com|img-eshop\.cdn\.nintendo\.net|image\.api\.playstation\.com)\//i.test(u);
+}
+
 // ── "Raw Data" tab — primary cover art source ───────────────────────────────
 // Headers: Timestamp, Game Title, ..., Cover URL — title is column B
 // (index 1), cover is column I (index 8).
@@ -1440,7 +1449,11 @@ function loadRawCodeUrls() {
       if (data.status === 'error' || !data.table) return {};
       var labels = data.table.cols.map(function(c) { return (c.label || '').toLowerCase().trim(); });
       var iTitle = labels.findIndex(function(h) { return h.indexOf('game title') !== -1 || h === 'title'; });
-      var iUrl   = labels.findIndex(function(h) { return h.indexOf('eshop url') !== -1 || h.indexOf('url') !== -1; });
+      // A bare "url" match would take "Cover URL" when that column comes first,
+      // which put the artwork behind the store icon. Name the store columns,
+      // and never accept a picture column however it is spelled.
+      var iUrl   = labels.findIndex(function(h) { return !IMG_COL_RE.test(h) && STORE_COL_RE.test(h); });
+      if (iUrl < 0) iUrl = labels.findIndex(function(h) { return !IMG_COL_RE.test(h) && h.indexOf('url') !== -1; });
       if (iTitle < 0) iTitle = 2;
       if (iUrl < 0)   iUrl   = 5;
       var urls = {};
@@ -1448,7 +1461,9 @@ function loadRawCodeUrls() {
         var c   = row.c || [];
         var key = (c[iTitle] && c[iTitle].v !== null && c[iTitle].v !== undefined) ? String(c[iTitle].v) : '';
         var u   = (c[iUrl]   && c[iUrl].v   !== null && c[iUrl].v   !== undefined) ? String(c[iUrl].v).trim() : '';
-        if (key && /^https?:\/\//i.test(u)) urls[normTitle(key)] = u;
+        // Second line of defence, independent of the headers: a store page is
+        // never an image file.
+        if (key && /^https?:\/\//i.test(u) && !isImageUrl(u)) urls[normTitle(key)] = u;
       });
       return urls;
     })

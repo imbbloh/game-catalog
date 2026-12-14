@@ -129,6 +129,14 @@ async function fetchRawCovers() {
   return covers;
 }
 
+// Which columns hold pictures rather than links, and what a picture URL looks
+// like regardless of the column it came from.
+const IMG_COL_RE   = /cover|image|thumb|photo|art/;
+const STORE_COL_RE = /eshop url|store url|game url|official/;
+const isImageUrl = u =>
+  /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u) ||
+  /^https?:\/\/(assets\.nintendo\.com|img-eshop\.cdn\.nintendo\.net|image\.api\.playstation\.com)\//i.test(u);
+
 // "Raw Data - Digital Codes" tab: store links for code-type games.
 // Column C (index 2) = game title, column F (index 5) = eShop URL.
 const RAW_CODES_TAB = 'Raw Data - Digital Codes';
@@ -147,17 +155,28 @@ async function fetchRawCodeUrls() {
   console.log(`${RAW_CODES_TAB} headers:`, JSON.stringify(labels));
 
   let iTitle = labels.findIndex(h => h.includes('game title') || h === 'title');
-  let iUrl   = labels.findIndex(h => h.includes('eshop url') || h.includes('url'));
+  // A bare "url" match would take "Cover URL" when that column comes first,
+  // putting the artwork behind the store link. Name the store columns, and
+  // never accept a picture column however it is spelled.
+  let iUrl = labels.findIndex(h => !IMG_COL_RE.test(h) && STORE_COL_RE.test(h));
+  if (iUrl < 0) iUrl = labels.findIndex(h => !IMG_COL_RE.test(h) && h.includes('url'));
   if (iTitle < 0) iTitle = RAW_CODES_TITLE_COL;
   if (iUrl < 0)   iUrl   = RAW_CODES_URL_COL;
+  console.log(`${RAW_CODES_TAB}: title col ${iTitle}, store col ${iUrl} (${labels[iUrl] || '?'})`);
 
   const urls = {};
+  let skipped = 0;
   json.table.rows.forEach(row => {
     const c = row.c || [];
     const key = c[iTitle] && c[iTitle].v != null ? String(c[iTitle].v) : '';
     const u   = c[iUrl]   && c[iUrl].v   != null ? String(c[iUrl].v).trim() : '';
-    if (key && /^https?:\/\//i.test(u)) urls[normTitle(key)] = u;
+    if (!key || !/^https?:\/\//i.test(u)) return;
+    // Second line of defence, independent of the headers: a store page is
+    // never an image file.
+    if (isImageUrl(u)) { skipped++; return; }
+    urls[normTitle(key)] = u;
   });
+  if (skipped) console.warn(`${RAW_CODES_TAB}: skipped ${skipped} image URLs in the store column`);
   console.log(`${RAW_CODES_TAB}: ${Object.keys(urls).length} store URLs`);
   return urls;
 }
