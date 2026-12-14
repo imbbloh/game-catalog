@@ -39,14 +39,36 @@ td,th{{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:midd
 </tbody></table>
 </body></html>
 """
+# lightweight text-only page for the WhatsApp agent (no images or links)
+lines = []
+for r in body:
+    r = (r + [""] * 8)[:8]
+    title, typ, plat, normal, premium = r[:5]
+    price = f"Normal {normal} / Premium {premium}" if premium else normal
+    lines.append(f"<li>{e(title)} | {e(typ)} | {e(plat)} | {e(price)}</li>")
+lite = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>im.bbloh price list (text)</title></head><body>
+<h1>im.bbloh price list</h1>
+<p>Official prices in Singapore dollars (SGD). Last updated {sgt}. {len(body)} items.
+Format: Game title | Product type | Platform | Price.
+"Game" items have a Normal and a Premium price. "Digital Code" items have one price.</p>
+<ul>
+{chr(10).join(lines)}
+</ul>
+</body></html>
+"""
+
 # only rewrite files if something other than the "Last updated" time changed
 strip = lambda t: re.sub(r"Last updated [^.]*\.", "", t)
 old = open("prices.html", encoding="utf-8").read() if os.path.exists("prices.html") else ""
-if strip(old) == strip(page):
+old_lite = open("prices-lite.html", encoding="utf-8").read() if os.path.exists("prices-lite.html") else ""
+if strip(old) == strip(page) and strip(old_lite) == strip(lite):
     print("No changes - nothing to update")
     raise SystemExit(0)
 with open("prices.html", "w", encoding="utf-8") as f:
     f.write(page)
+with open("prices-lite.html", "w", encoding="utf-8") as f:
+    f.write(lite)
 with open("prices.csv", "w", encoding="utf-8", newline="") as f:
     f.write(raw)
 print(f"Wrote prices.html with {len(body)} items")
