@@ -1,5 +1,5 @@
 """Fetch the published Price List CSV and write a static, crawlable prices page."""
-import csv, html, io, os, urllib.request
+import csv, html, io, os, re, urllib.request
 from datetime import datetime, timezone, timedelta
 
 url = os.environ["PRICE_CSV_URL"]
@@ -9,20 +9,12 @@ head, body = rows[0], [r for r in rows[1:] if r and r[0].strip()]
 if len(body) < 50:  # safety: don't publish an empty or broken list
     raise SystemExit(f"Only {len(body)} rows fetched - refusing to overwrite prices")
 
-if os.path.exists("prices.csv") and open("prices.csv", "rb").read() == raw.encode("utf-8"):
-    raise SystemExit(0)  # prices unchanged - nothing to commit
-
-with open("prices.csv", "w", encoding="utf-8", newline="") as f:
-    f.write(raw)
-
 sgt = datetime.now(timezone(timedelta(hours=8))).strftime("%d %b %Y, %H:%M SGT")
 e = html.escape
 trs = []
 for r in body:
     r = (r + [""] * 8)[:8]
     title, typ, plat, normal, premium, car, store, cover = r
-    if "assets.nintendo.com/image/upload/" in cover:  # ask Nintendo's CDN for a small thumbnail
-        cover = cover.replace("w_1200", "w_160").replace("dpr_2.0", "dpr_1.0")
     img = f'<img src="{e(cover)}" alt="" width="56" loading="lazy">' if cover else ""
     store_name = "PS Store" if "playstation" in store else "eShop"
     links = " · ".join(x for x in [
@@ -47,6 +39,14 @@ td,th{{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:midd
 </tbody></table>
 </body></html>
 """
+# only rewrite files if something other than the "Last updated" time changed
+strip = lambda t: re.sub(r"Last updated [^.]*\.", "", t)
+old = open("prices.html", encoding="utf-8").read() if os.path.exists("prices.html") else ""
+if strip(old) == strip(page):
+    print("No changes - nothing to update")
+    raise SystemExit(0)
 with open("prices.html", "w", encoding="utf-8") as f:
     f.write(page)
+with open("prices.csv", "w", encoding="utf-8", newline="") as f:
+    f.write(raw)
 print(f"Wrote prices.html with {len(body)} items")
