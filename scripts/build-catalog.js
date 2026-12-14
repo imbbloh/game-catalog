@@ -129,13 +129,17 @@ async function fetchRawCovers() {
   return covers;
 }
 
-// Which columns hold pictures rather than links, and what a picture URL looks
-// like regardless of the column it came from.
-const IMG_COL_RE   = /cover|image|thumb|photo|art/;
+// Picking the store column by header alone has gone wrong twice: a loose "url"
+// match took "Cover URL", and excluding that let it fall through to "Carousell
+// URL". So the value decides — a store link is a page on a first party
+// storefront, and anything else is not one whatever column it sat in.
 const STORE_COL_RE = /eshop url|store url|game url|official/;
-const isImageUrl = u =>
-  /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u) ||
-  /^https?:\/\/(assets\.nintendo\.com|img-eshop\.cdn\.nintendo\.net|image\.api\.playstation\.com)\//i.test(u);
+const NON_STORE_COL_RE = /cover|image|thumb|photo|art|carousell|listing/;
+const STORE_HOST_RE = /^https?:\/\/([a-z0-9-]+\.)*(nintendo\.com|nintendo\.co\.[a-z]{2}|playstation\.com)\//i;
+const isStoreUrl = u =>
+  /^https?:\/\//i.test(u) &&
+  !/\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u) &&
+  STORE_HOST_RE.test(u);
 
 // "Raw Data - Digital Codes" tab: store links for code-type games.
 // Column C (index 2) = game title, column F (index 5) = eShop URL.
@@ -158,25 +162,39 @@ async function fetchRawCodeUrls() {
   // A bare "url" match would take "Cover URL" when that column comes first,
   // putting the artwork behind the store link. Name the store columns, and
   // never accept a picture column however it is spelled.
-  let iUrl = labels.findIndex(h => !IMG_COL_RE.test(h) && STORE_COL_RE.test(h));
-  if (iUrl < 0) iUrl = labels.findIndex(h => !IMG_COL_RE.test(h) && h.includes('url'));
+  let iUrl = labels.findIndex(h => !NON_STORE_COL_RE.test(h) && STORE_COL_RE.test(h));
+  if (iUrl < 0) iUrl = labels.findIndex(h => !NON_STORE_COL_RE.test(h) && h.includes('url'));
   if (iTitle < 0) iTitle = RAW_CODES_TITLE_COL;
   if (iUrl < 0)   iUrl   = RAW_CODES_URL_COL;
   console.log(`${RAW_CODES_TAB}: title col ${iTitle}, store col ${iUrl} (${labels[iUrl] || '?'})`);
 
-  const urls = {};
-  let skipped = 0;
-  json.table.rows.forEach(row => {
+  const cell = (row, i) => {
     const c = row.c || [];
-    const key = c[iTitle] && c[iTitle].v != null ? String(c[iTitle].v) : '';
-    const u   = c[iUrl]   && c[iUrl].v   != null ? String(c[iUrl].v).trim() : '';
-    if (!key || !/^https?:\/\//i.test(u)) return;
-    // Second line of defence, independent of the headers: a store page is
-    // never an image file.
-    if (isImageUrl(u)) { skipped++; return; }
-    urls[normTitle(key)] = u;
+    return c[i] && c[i].v != null ? String(c[i].v).trim() : '';
+  };
+
+  // Whatever the header said, keep only storefront pages. If the chosen column
+  // yields none, scan the row — that recovers from a renamed or reordered
+  // column without guessing.
+  const urls = {};
+  let rescued = 0, rejected = 0;
+  json.table.rows.forEach(row => {
+    const key = cell(row, iTitle);
+    if (!key) return;
+    let u = cell(row, iUrl);
+    if (!isStoreUrl(u)) {
+      if (u) rejected++;
+      u = '';
+      for (let i = 0; i < labels.length; i++) {
+        if (NON_STORE_COL_RE.test(labels[i])) continue;
+        const v = cell(row, i);
+        if (isStoreUrl(v)) { u = v; rescued++; break; }
+      }
+    }
+    if (u) urls[normTitle(key)] = u;
   });
-  if (skipped) console.warn(`${RAW_CODES_TAB}: skipped ${skipped} image URLs in the store column`);
+  if (rejected) console.warn(`${RAW_CODES_TAB}: ${rejected} values in the store column were not storefront links`);
+  if (rescued)  console.warn(`${RAW_CODES_TAB}: recovered ${rescued} store links from another column`);
   console.log(`${RAW_CODES_TAB}: ${Object.keys(urls).length} store URLs`);
   return urls;
 }

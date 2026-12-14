@@ -1388,13 +1388,17 @@ function firstSuccess(promises) {
   });
 }
 
-// Shared by the raw-tab readers: which columns hold pictures rather than links,
-// and what a picture URL looks like regardless of the column it came from.
-var IMG_COL_RE   = /cover|image|thumb|photo|art/;
+// Picking the store column by header alone has now gone wrong twice: a loose
+// "url" match took "Cover URL", and excluding that let it fall through to
+// "Carousell URL". So the value decides. A store link is a page on a first
+// party storefront — anything else, whatever column it sat in, is not one.
 var STORE_COL_RE = /eshop url|store url|game url|official/;
-function isImageUrl(u) {
-  return /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u) ||
-         /(^https?:\/\/)(assets\.nintendo\.com|img-eshop\.cdn\.nintendo\.net|image\.api\.playstation\.com)\//i.test(u);
+var NON_STORE_COL_RE = /cover|image|thumb|photo|art|carousell|listing/;
+var STORE_HOST_RE = /^https?:\/\/([a-z0-9-]+\.)*(nintendo\.com|nintendo\.co\.[a-z]{2}|playstation\.com)\//i;
+function isStoreUrl(u) {
+  if (!/^https?:\/\//i.test(u)) return false;
+  if (/\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u)) return false;   // a picture, not a page
+  return STORE_HOST_RE.test(u);
 }
 
 // ── "Raw Data" tab — primary cover art source ───────────────────────────────
@@ -1452,19 +1456,35 @@ function loadRawCodeUrls() {
       // A bare "url" match would take "Cover URL" when that column comes first,
       // which put the artwork behind the store icon. Name the store columns,
       // and never accept a picture column however it is spelled.
-      var iUrl   = labels.findIndex(function(h) { return !IMG_COL_RE.test(h) && STORE_COL_RE.test(h); });
-      if (iUrl < 0) iUrl = labels.findIndex(function(h) { return !IMG_COL_RE.test(h) && h.indexOf('url') !== -1; });
+      var iUrl   = labels.findIndex(function(h) { return !NON_STORE_COL_RE.test(h) && STORE_COL_RE.test(h); });
+      if (iUrl < 0) iUrl = labels.findIndex(function(h) { return !NON_STORE_COL_RE.test(h) && h.indexOf('url') !== -1; });
       if (iTitle < 0) iTitle = 2;
       if (iUrl < 0)   iUrl   = 5;
-      var urls = {};
+
+      var cell = function(row, i) {
+        var c = row.c || [];
+        return (c[i] && c[i].v !== null && c[i].v !== undefined) ? String(c[i].v).trim() : '';
+      };
+
+      // Whatever the header said, keep only values that are storefront pages.
+      // If the chosen column yields none, look across the row instead — that
+      // recovers from a renamed or reordered column without guessing.
+      var urls = {}, found = 0;
       data.table.rows.forEach(function(row) {
-        var c   = row.c || [];
-        var key = (c[iTitle] && c[iTitle].v !== null && c[iTitle].v !== undefined) ? String(c[iTitle].v) : '';
-        var u   = (c[iUrl]   && c[iUrl].v   !== null && c[iUrl].v   !== undefined) ? String(c[iUrl].v).trim() : '';
-        // Second line of defence, independent of the headers: a store page is
-        // never an image file.
-        if (key && /^https?:\/\//i.test(u) && !isImageUrl(u)) urls[normTitle(key)] = u;
+        var key = cell(row, iTitle);
+        if (!key) return;
+        var u = cell(row, iUrl);
+        if (!isStoreUrl(u)) {
+          u = '';
+          for (var i = 0; i < labels.length; i++) {
+            if (NON_STORE_COL_RE.test(labels[i])) continue;
+            var v = cell(row, i);
+            if (isStoreUrl(v)) { u = v; break; }
+          }
+        }
+        if (u) { urls[normTitle(key)] = u; found++; }
       });
+      if (DEBUG) console.log('Raw code store URLs: column ' + iUrl + ' (' + labels[iUrl] + '), ' + found + ' resolved');
       return urls;
     })
     .catch(function() { return {}; });
@@ -1663,7 +1683,10 @@ function makeCard(game) {
   var pc       = platClass(game);
   var platLbl  = (pc === 'code') ? codeLabel(game) : (game.platform || (pc === 'ns' ? 'Nintendo' : pc === 'ps' ? 'PlayStation' : ''));
   var rawUrl   = game.storeUrl || '';
-  var fullUrl  = rawUrl.startsWith('http') ? rawUrl : ''; // only use real URLs
+  // The icon says "View eShop" / "View PS Store", so it must lead to one. A
+  // Carousell link or a cover image arriving here is a sheet-column mix-up;
+  // drop the icon rather than send the buyer somewhere it did not promise.
+  var fullUrl  = isStoreUrl(rawUrl) ? rawUrl : '';
 
   var gradients = {
     ns:   'linear-gradient(135deg,#1a0005,#6e0010)',
