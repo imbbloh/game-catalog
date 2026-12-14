@@ -9,32 +9,32 @@
 <!-- Link preview card for WhatsApp, Telegram, Carousell chat, etc. These apps
      fetch the raw HTML and never run the page's JavaScript, and the "#..."
      fragment isn't even sent to the server — so the preview is the same for
-     every link, search results included.
+     every link, search results included. The image URL must be absolute.
+     Bump ?v= whenever assets/og-image.png changes: chat apps cache previews
+     per URL and will otherwise keep serving the old card.
      &#10; in the description is a line break. WhatsApp honours it; some apps
      collapse it to a space, so the text has to read sensibly either way.
 
-     No og:image on purpose. WhatsApp draws a large image card whenever one is
-     offered — a small image is simply upscaled, not laid out differently —
-     and that card hides the URL text in the message. Without an image it
-     shows a compact text card and the full URL stays readable and tappable,
-     which matters more here than the picture.
-
-     assets/og-image.png (1200x440) and assets/og-small.png (300x300) are kept
-     with their templates in scripts/. To bring the card back, restore these
-     four lines and bump the ?v=:
-       <meta property="og:image"        content="https://imbbloh.github.io/game-catalog/assets/og-image.png?v=10">
-       <meta property="og:image:type"   content="image/png">
-       <meta property="og:image:width"  content="1200">
-       <meta property="og:image:height" content="440">
-     and change twitter:card back to summary_large_image. -->
+     Known trade-off: with an image, WhatsApp draws a large card and hides the
+     URL text in the message; without one it shows a compact text card and the
+     URL stays visible. The image's size does not change that — a 300x300 was
+     simply upscaled. assets/og-small.png and its template remain in the repo
+     if the imageless version is ever wanted again: delete the og:image and
+     twitter:image lines below and set twitter:card to "summary". -->
 <meta property="og:type"         content="website">
 <meta property="og:site_name"    content="imbbloh game catalog">
 <meta property="og:url"          content="https://imbbloh.github.io/game-catalog/">
 <meta property="og:title"        content="imbbloh · Game Catalog">
 <meta property="og:description"  content="Nintendo Switch &amp; PlayStation Games&#10;@im.bbloh">
-<meta name="twitter:card"        content="summary">
+<meta property="og:image"        content="https://imbbloh.github.io/game-catalog/assets/og-image.png?v=10">
+<meta property="og:image:type"   content="image/png">
+<meta property="og:image:width"  content="1200">
+<meta property="og:image:height" content="440">
+<meta property="og:image:alt"    content="imbbloh game catalog — Nintendo Switch, PlayStation and digital codes">
+<meta name="twitter:card"        content="summary_large_image">
 <meta name="twitter:title"       content="imbbloh · Game Catalog">
 <meta name="twitter:description" content="Nintendo Switch &amp; PlayStation Games&#10;@im.bbloh">
+<meta name="twitter:image"       content="https://imbbloh.github.io/game-catalog/assets/og-image.png?v=10">
 <meta name="theme-color" content="#0d0d10">
 <link rel="icon" href="assets/logo.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/logo.png">
