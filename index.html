@@ -684,6 +684,21 @@ header {
 .view-link img { width: 15px; height: 15px; object-fit: contain; display: block; }
 .view-link:hover { opacity: 1; filter: none; }
 
+/* Shares a link to this one game. Sits beside the store mark, dimmed to the
+   same weight so neither competes with the Chat now button. */
+.card-foot-l { margin-right: auto; display: inline-flex; align-items: center; gap: 10px; }
+.card-foot-l .view-link { margin-right: 0; }
+.share-link {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; line-height: 0;
+  color: var(--muted); opacity: .8; transition: opacity .15s, color .15s;
+}
+.share-link svg { width: 13px; height: 13px; display: block; }
+.share-link:hover { opacity: 1; color: var(--accent); }
+/* Confirming with a tick rather than a word: a label here would widen the
+   footer and wrap the Chat now button onto two lines on a narrow card. */
+.share-link.done { color: var(--green); opacity: 1; }
+
 .ask-link {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 5px 11px; border-radius: 20px;
@@ -775,6 +790,12 @@ header {
   </symbol>
   <symbol id="ico-whatsapp" viewBox="0 0 24 24">
     <path fill="currentColor" d="M12 2a9.9 9.9 0 0 0-8.5 15L2 22l5.2-1.4A9.9 9.9 0 1 0 12 2zm0 1.9a8 8 0 1 1-4.1 14.9l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 0 1 12 3.9zm-3.6 4c-.2 0-.5.1-.7.4-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2.1.8 2.5.7 3 .6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3l-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.4-.5c.1-.2.2-.3.2-.5s0-.3-.1-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4z"/>
+  </symbol>
+  <symbol id="ico-share" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M18 16.1a2.9 2.9 0 0 0-1.96.77L8.9 12.7a3.2 3.2 0 0 0 0-1.4l7.05-4.11a2.9 2.9 0 1 0-.95-2.14l-.01.2-7.05 4.1a2.9 2.9 0 1 0 0 5.3l7.06 4.11-.02.2a2.9 2.9 0 1 0 2.9-2.86z"/>
+  </symbol>
+  <symbol id="ico-check" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.6l5 5L19.5 6.8"/>
   </symbol>
   <symbol id="ico-cart" viewBox="0 0 24 24">
     <path fill="currentColor" d="M4.6 7.6h14.8l-1.2 11.2a2.1 2.1 0 0 1-2.1 1.9H7.9a2.1 2.1 0 0 1-2.1-1.9zM8.7 7.6V6a3.3 3.3 0 0 1 6.6 0v1.6h-2.1V6a1.2 1.2 0 0 0-2.4 0v1.6z"/>
@@ -1679,6 +1700,88 @@ function openTab(url) {
   a.remove();
 }
 
+// Cents only when there are any — every price in the catalogue is whole
+// dollars, and ".00" on each one is noise in a chat message.
+function money(n) { return '$' + (n % 1 === 0 ? String(n) : n.toFixed(2)); }
+
+// One line for the share sheet. "Code - Switch 2" next to "Game Key" says the
+// same thing twice, so the badge wording is dropped and the platform carries
+// it, leaving "Switch 2 Code"; the two prices share a slash rather than repeating the dollar
+// label, and each keeps its name first, as the card's own rows read. A bare
+// "$45 / $55" would read as one price and then a surprise.
+function shareText(game, pc) {
+  var bits = [];
+  var plat = String(game.platform || '').trim();
+
+  if (pc === 'code') {
+    var key = (plat ? plat + ' ' : '') + 'Code';
+    bits.push(game.codePrice !== null ? key + ' ' + money(game.codePrice) : key);
+  } else {
+    if (plat) bits.push(plat);
+    if (game.normalPrice !== null && game.premiumPrice !== null)
+      bits.push('Normal ' + money(game.normalPrice) + ' / Premium ' + money(game.premiumPrice));
+    else if (game.normalPrice  !== null) bits.push('From ' + money(game.normalPrice));
+    else if (game.premiumPrice !== null) bits.push('Premium ' + money(game.premiumPrice));
+  }
+  return bits.length ? game.title + ' \u2014 ' + bits.join(' \u00b7 ') : game.title;
+}
+
+// A link straight to this one game: the catalogue filtered to its platform and
+// searched for its title, which is exactly what the pills and search box
+// already produce — so the recipient lands on the card, not the front page.
+function gameLink(game, pc) {
+  var f = pc === 'code' ? 'code' : pc;
+  var hash = hashFor(FILTER_HASH[f] ? f : 'all', null, game.title);
+  return location.origin + location.pathname + hash;
+}
+
+// Uses the phone's own share sheet where there is one — that is how a buyer
+// sends a link to WhatsApp — and copies to the clipboard otherwise, with a
+// brief confirmation so a desktop click is not silent.
+function shareButton(game, pc) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'share-link';
+  btn.title = 'Share this game';
+  btn.setAttribute('aria-label', 'Share ' + game.title);
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#ico-share');
+  svg.appendChild(use);
+  btn.appendChild(svg);
+
+  btn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    var url  = gameLink(game, pc);
+    var text = shareText(game, pc);
+    var flash = function(ok) {
+      use.setAttribute('href', ok ? '#ico-check' : '#ico-share');
+      btn.classList.toggle('done', ok);
+      btn.title = ok ? 'Link copied' : 'Could not copy — long-press the card link instead';
+      setTimeout(function() {
+        use.setAttribute('href', '#ico-share');
+        btn.classList.remove('done');
+        btn.title = 'Share this game';
+      }, 1600);
+    };
+    if (navigator.share) {
+      navigator.share({ title: game.title, text: text, url: url }).catch(function() {});
+      return;
+    }
+    // Clipboard has no separate url field, so the two are joined — and a
+    // newline between them keeps the link on its own line, which is what
+    // makes chat apps turn it into a preview.
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text + '\n' + url).then(function() { flash(true); },
+                                             function() { flash(false); });
+    } else {
+      flash(false);
+    }
+  });
+  return btn;
+}
+
 function makeCard(game) {
   var pc       = platClass(game);
   var platLbl  = (pc === 'code') ? codeLabel(game) : (game.platform || (pc === 'ns' ? 'Nintendo' : pc === 'ps' ? 'PlayStation' : ''));
@@ -1787,13 +1890,18 @@ function makeCard(game) {
   // ── footer ──
   // Built when there is anything to put in it: the store link, the ask-about
   // button, or both.
-  var askUrl = waUrl('Hi! I\'m interested in "' + game.title + '"'
-                     + (platLbl ? ' (' + platLbl + ')' : '') + '. Is it available?');
+  // The same one-line description the share sheet sends, so the agent reading
+  // it gets the platform and price however the buyer arrived.
+  var askUrl = waUrl('Hi! I\'m interested in ' + shareText(game, pc) + '. Is it available?');
   if (fullUrl || askUrl) {
     var footer = document.createElement('div');
     footer.className = 'card-footer';
 
-    // Bottom left: the official store, as its platform's mark.
+    // Bottom left: the official store mark and the share button, grouped.
+    var left = document.createElement('div');
+    left.className = 'card-foot-l';
+    footer.appendChild(left);
+
     if (fullUrl) {
       var fam = (pc === 'code') ? codeFamily(game) : pc;
       var a = document.createElement('a');
@@ -1806,8 +1914,10 @@ function makeCard(game) {
       si.alt = ''; si.setAttribute('aria-hidden', 'true');
       a.appendChild(si);
       a.addEventListener('click', function(e) { e.stopPropagation(); });
-      footer.appendChild(a);
+      left.appendChild(a);
     }
+
+    left.appendChild(shareButton(game, pc));
 
     // Bottom right: the action. The card body opens the Carousell listing on
     // click, so this stops the event from reaching it.
