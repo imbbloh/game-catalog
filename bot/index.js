@@ -14,7 +14,10 @@ const app = express();
 app.use(express.json());
 
 const bot = new TelegramBot(BOT_TOKEN);
-bot.setWebHook(`${WEBHOOK_URL}/bot${BOT_TOKEN}`);
+bot.setWebHook(`${WEBHOOK_URL}/bot${BOT_TOKEN}`, {
+  // Telegram wants this list as JSON; the library would send it as allowed_updates[0]=...
+  allowed_updates: JSON.stringify(['message', 'callback_query', 'business_message']),
+}).catch(e => console.error('setWebHook error:', e.message));
 
 app.post(`/bot${BOT_TOKEN}`, (req, res) => {
   bot.processUpdate(req.body);
@@ -319,6 +322,36 @@ bot.onText(/\/price(?!list)(?:\s+(.+))?$/i, async (msg, match) => {
   } catch (err) {
     console.error('Price query error:', err);
     bot.sendMessage(chatId, '❌ Something went wrong. Please try again.');
+  }
+});
+
+// ── Auto-reply on the owner's personal account ────────────────────────────────
+// When this bot is attached under Telegram's Chat Automation, messages people
+// send to the owner's own account arrive as business_message. They get one fixed
+// reply, sent from the owner's account. Messages to the bot itself are unaffected.
+const AUTO_REPLY = process.env.AUTO_REPLY
+  || 'Hi, for game orders at the moment only via WhatsApp:\nhttps://wa.me/imbblohgames';
+const REPLY_GAP        = 12 * 60 * 60 * 1000; // per person; forgotten on restart
+const TELEGRAM_SERVICE = 777000;              // Telegram's own login-code chat
+const replied = new Map();                    // "connection:chat" -> last reply time
+
+bot.on('business_message', async (msg) => {
+  if (!msg.from || !msg.chat || msg.chat.type !== 'private') return;
+  const now = Date.now();
+  for (const [k, at] of replied) if (now - at >= REPLY_GAP) replied.delete(k);
+  const key = `${msg.business_connection_id}:${msg.chat.id}`;
+
+  // Written by the owner: they are handling this chat, so stay out of it.
+  if (msg.from.id !== msg.chat.id) { replied.set(key, now); return; }
+  if (msg.from.is_bot || msg.from.id === TELEGRAM_SERVICE || replied.has(key)) return;
+
+  replied.set(key, now); // before sending, so a burst of messages gets one reply
+  try {
+    await bot.sendMessage(msg.chat.id, AUTO_REPLY, { business_connection_id: msg.business_connection_id });
+    console.log('Auto-reply sent');
+  } catch (e) {
+    replied.delete(key);
+    console.error('Auto-reply error:', e.message);
   }
 });
 
