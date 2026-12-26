@@ -1735,15 +1735,26 @@ function gameLink(game, pc) {
   return location.origin + location.pathname + hash;
 }
 
-// Uses the phone's own share sheet where there is one — that is how a buyer
-// sends a link to WhatsApp — and copies to the clipboard otherwise, with a
-// brief confirmation so a desktop click is not silent.
+// On a phone the system share sheet is the fastest route into WhatsApp, so
+// that is what the button does there. On a desktop it is the wrong tool: macOS
+// offers Notes, Mail and AirDrop but no Copy, which is the one thing wanted at
+// a keyboard. So the sheet is used only where the pointer is coarse, and
+// everywhere else the button copies, with a brief tick so the click is not
+// silent.
+// A share sheet earns its place on a touch device, where it is the one-tap
+// route to WhatsApp. On a desktop it replaces a copy with a list of apps the
+// seller does not want.
+function useShareSheet() {
+  if (!navigator.share) return false;
+  return !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
+}
+
 function shareButton(game, pc) {
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'share-link';
-  btn.title = 'Share this game';
-  btn.setAttribute('aria-label', 'Share ' + game.title);
+  btn.title = useShareSheet() ? 'Share this game' : 'Copy link to this game';
+  btn.setAttribute('aria-label', btn.title);
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('aria-hidden', 'true');
   var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -1762,10 +1773,10 @@ function shareButton(game, pc) {
       setTimeout(function() {
         use.setAttribute('href', '#ico-share');
         btn.classList.remove('done');
-        btn.title = 'Share this game';
+        btn.title = useShareSheet() ? 'Share this game' : 'Copy link to this game';
       }, 1600);
     };
-    if (navigator.share) {
+    if (useShareSheet()) {
       navigator.share({ title: game.title, text: text, url: url }).catch(function() {});
       return;
     }
