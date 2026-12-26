@@ -1744,9 +1744,20 @@ function gameLink(game, pc) {
 // A share sheet earns its place on a touch device, where it is the one-tap
 // route to WhatsApp. On a desktop it replaces a copy with a list of apps the
 // seller does not want.
-function useShareSheet() {
+// Which the press itself was, rather than what kind of device this might be.
+// Guessing by media query cannot tell a phone from a Windows laptop with a
+// touchscreen driven by a mouse; the click event knows exactly how it was
+// made. A finger gets the share sheet, a mouse, pen or keyboard gets a copy.
+function useShareSheet(e) {
   if (!navigator.share) return false;
-  return !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
+  if (e && typeof e.pointerType === 'string' && e.pointerType !== '') {
+    return e.pointerType === 'touch';
+  }
+  // No pointer type (older browsers, keyboard activation): fall back to asking
+  // whether this device has any fine pointer at all.
+  if (!window.matchMedia) return false;
+  return window.matchMedia('(pointer: coarse)').matches &&
+         !window.matchMedia('(any-pointer: fine)').matches;
 }
 
 function shareButton(game, pc) {
@@ -1754,7 +1765,7 @@ function shareButton(game, pc) {
   btn.type = 'button';
   btn.className = 'share-link';
   btn.title = useShareSheet() ? 'Share this game' : 'Copy link to this game';
-  btn.setAttribute('aria-label', btn.title);
+  btn.setAttribute('aria-label', 'Share ' + game.title);
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('aria-hidden', 'true');
   var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -1776,7 +1787,7 @@ function shareButton(game, pc) {
         btn.title = useShareSheet() ? 'Share this game' : 'Copy link to this game';
       }, 1600);
     };
-    if (useShareSheet()) {
+    if (useShareSheet(e)) {
       navigator.share({ title: game.title, text: text, url: url }).catch(function() {});
       return;
     }
