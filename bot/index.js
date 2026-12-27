@@ -14,10 +14,37 @@ const app = express();
 app.use(express.json());
 
 const bot = new TelegramBot(BOT_TOKEN);
-bot.setWebHook(`${WEBHOOK_URL}/bot${BOT_TOKEN}`, {
+const HOOK_URL = `${WEBHOOK_URL}/bot${BOT_TOKEN}`;
+const UPDATES  = ['message', 'callback_query', 'business_message', 'business_connection'];
+
+function registerWebhook() {
   // Telegram wants this list as JSON; the library would send it as allowed_updates[0]=...
-  allowed_updates: JSON.stringify(['message', 'callback_query', 'business_message']),
-}).catch(e => console.error('setWebHook error:', e.message));
+  return bot.setWebHook(HOOK_URL, { allowed_updates: JSON.stringify(UPDATES) })
+    .then(() => console.log('Webhook registered'))
+    .catch(e => console.error('setWebHook error:', e.message));
+}
+registerWebhook();
+
+// Telegram delivers to one address only. Another copy of this bot starting up with
+// the same token silently takes it over, so check regularly and take it back.
+let lastHookError = 0;
+async function checkWebhook() {
+  try {
+    const info = await bot.getWebHookInfo();
+    if (info.last_error_date > lastHookError) {
+      lastHookError = info.last_error_date;
+      console.warn('Telegram delivery error:', new Date(info.last_error_date * 1000).toISOString(), info.last_error_message);
+    }
+    const missing = UPDATES.filter(u => !(info.allowed_updates || []).includes(u));
+    if (info.url === HOOK_URL && !missing.length) return;
+    // Host only: the full address contains the bot token.
+    const host = info.url ? new URL(info.url).host : 'nowhere';
+    console.warn(`Webhook was pointing to ${host}${missing.length ? ', missing ' + missing.join(', ') : ''}; taking it back`);
+    await registerWebhook();
+  } catch (e) {
+    console.error('Webhook check error:', e.message);
+  }
+}
 
 app.post(`/bot${BOT_TOKEN}`, (req, res) => {
   bot.processUpdate(req.body);
@@ -181,6 +208,7 @@ if (WEBHOOK_URL) {
     https.get(WEBHOOK_URL, () => {}).on('error', () => {});
     getCatalog().catch(() => {});
   }, 10 * 60 * 1000);
+  setInterval(checkWebhook, Number(process.env.WEBHOOK_CHECK_MS) || 60 * 1000);
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
@@ -335,6 +363,10 @@ const REPLY_GAP        = 12 * 60 * 60 * 1000; // per person; forgotten on restar
 const TELEGRAM_SERVICE = 777000;              // Telegram's own login-code chat
 const replied = new Map();                    // "connection:chat" -> last reply time
 
+bot.on('business_connection', (c) => {
+  console.log(`Chat Automation: ${c.is_enabled ? 'connected' : 'disconnected'}, can reply: ${!!(c.rights && c.rights.can_reply)}`);
+});
+
 bot.on('business_message', async (msg) => {
   if (!msg.from || !msg.chat || msg.chat.type !== 'private') return;
   const now = Date.now();
@@ -343,7 +375,11 @@ bot.on('business_message', async (msg) => {
 
   // Written by the owner: they are handling this chat, so stay out of it.
   if (msg.from.id !== msg.chat.id) { replied.set(key, now); return; }
-  if (msg.from.is_bot || msg.from.id === TELEGRAM_SERVICE || replied.has(key)) return;
+  if (msg.from.is_bot || msg.from.id === TELEGRAM_SERVICE || replied.has(key)) {
+    console.log('Customer message received, no auto-reply (already replied, or a bot)');
+    return;
+  }
+  console.log('Customer message received');
 
   replied.set(key, now); // before sending, so a burst of messages gets one reply
   try {
