@@ -1,6 +1,12 @@
 const express = require('express');
 const TelegramBot = require('node-telegram-bot-api');
 const https = require('https');
+const net = require('net');
+
+// Node gives each address only 250 ms to connect. Telegram's servers are far from
+// Singapore, so a slightly slow moment failed with "EFATAL: AggregateError" and
+// the message was never sent. Allow a realistic time instead.
+if (net.setDefaultAutoSelectFamilyAttemptTimeout) net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const BOT_TOKEN      = process.env.BOT_TOKEN;
@@ -363,6 +369,20 @@ const REPLY_GAP        = 12 * 60 * 60 * 1000; // per person; forgotten on restar
 const TELEGRAM_SERVICE = 777000;              // Telegram's own login-code chat
 const replied = new Map();                    // "connection:chat" -> last reply time
 
+// Retries only when the connection was never made, so nothing can be sent twice.
+const NOT_CONNECTED = /AggregateError|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH/;
+async function sendWithRetry(chatId, text, options) {
+  for (const wait of [1, 5, 15, 45, 0]) {
+    try {
+      return await bot.sendMessage(chatId, text, options);
+    } catch (e) {
+      if (!wait || !NOT_CONNECTED.test(e.message)) throw e;
+      console.warn(`Could not reach Telegram (${e.message}), trying again in ${wait}s`);
+      await new Promise(done => setTimeout(done, wait * 1000));
+    }
+  }
+}
+
 bot.on('business_connection', (c) => {
   console.log(`Chat Automation: ${c.is_enabled ? 'connected' : 'disconnected'}, can reply: ${!!(c.rights && c.rights.can_reply)}`);
 });
@@ -383,7 +403,7 @@ bot.on('business_message', async (msg) => {
 
   replied.set(key, now); // before sending, so a burst of messages gets one reply
   try {
-    await bot.sendMessage(msg.chat.id, AUTO_REPLY, { business_connection_id: msg.business_connection_id });
+    await sendWithRetry(msg.chat.id, AUTO_REPLY, { business_connection_id: msg.business_connection_id });
     console.log('Auto-reply sent');
   } catch (e) {
     replied.delete(key);
